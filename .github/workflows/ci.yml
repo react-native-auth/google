@@ -3,16 +3,20 @@ name: Build Test App
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+    branches: [main]
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-lib:
+    if: github.event.action != 'closed'
+    environment: ${{ github.event_name == 'pull_request_target' && 'pr-preview' || '' }}
     name: Build Library
     runs-on: ubuntu-latest
     steps:
@@ -22,8 +26,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26'
-          cache: 'yarn'
+          node-version: "26"
+          cache: "yarn"
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -49,14 +53,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26'
-          cache: 'yarn'
-          
+          node-version: "26"
+          cache: "yarn"
+
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: "temurin"
+          java-version: "17"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -95,6 +99,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  cleanup-preview:
+    if: github.event_name == 'pull_request_target' && github.event.action == 'closed'
+    name: Cleanup PR Preview
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+      contents: read
+    steps:
+      - name: Deactivate pr-preview deployments
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DEPLOYMENTS=$(gh api "repos/${{ github.repository }}/deployments?environment=pr-preview&ref=${{ github.head_ref }}" --jq '.[].id')
+          for ID in $DEPLOYMENTS; do
+            gh api -X POST "repos/${{ github.repository }}/deployments/$ID/statuses" -f state=inactive
+          done
+
   # build-ios:
   #   name: Build iOS Example
   #   needs: build-lib
@@ -121,7 +142,7 @@ jobs:
   #     - name: Download built library
   #       uses: actions/download-artifact@v4
   #       with:
-  #         name: built-library
+  #         name: library
   #         path: lib/
   #
   #     - name: Cache CocoaPods
