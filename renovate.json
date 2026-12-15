@@ -97,6 +97,13 @@
         "nvm"
       ],
       "enabled": false
+    },
+    {
+      "description": "Ignore com.google.android.gms:play-services-auth updates",
+      "matchPackageNames": [
+        "com.google.android.gms:play-services-auth"
+      ],
+      "enabled": false
     }
   ]
 }
