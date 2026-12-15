@@ -45,6 +45,7 @@ jobs:
   build-android:
     name: Build Android Example
     needs: build-lib
+    environment: ${{ github.event_name == 'pull_request_target' && 'pr-preview' || '' }}   
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
